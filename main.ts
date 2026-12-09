@@ -1,16 +1,27 @@
-// A working best-game-01 entry (Node 22, standard library only): the game is this directory's
-// game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
-// modules, no library and no network request), and the program hands it in. It copies game/ and
-// screenshots/ from beside this file to /output and writes /output/dossier.json, the summary the
-// judge reads, with the vendored make.fun library. A starting point, not a winner: Block Dodger, a
-// plain 2D canvas game where a paddle dodges falling blocks and catches coins, with a title screen,
-// score, lives and levels, game over and restart, flat colours and no sound. Build your own game
-// (any genre, any library you vendor under game/, or none), put your 3 or 4 PNG or JPEG screenshots
-// in screenshots/ (the first by name is the cover) and run it.
+// Comet Lane Pinball — the hand-in program for this entry (Node 22, standard library only).
+// The game itself lives in game/: plain static files a desktop browser loads offline
+// (game/index.html plus its vanilla-canvas JavaScript, no library, no network request, sound
+// synthesized in the browser with WebAudio). This program copies game/ and screenshots/ from
+// beside this file to /output and writes /output/dossier.json, the summary the judge reads,
+// with the vendored make.fun library.
 //
-// Serve it locally with `node serve.ts`, then open http://localhost:8080.
-// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
-//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+// The game: ride the comet. Launch the ball up the lane, keep it alive with the flippers,
+// and chase the big points. Hold Space to charge the plunger and release to launch; land the
+// power in the gold SKILL ZONE for +1000. Three pop bumpers (100 each) in a triangle,
+// slingshots (50), and C-O-M rollover lanes (150): light all three to start 2-ball MULTIBALL,
+// when the ramp pays a 5000-point JACKPOT. Ramp 500, spinner 100 a pass, three drop targets
+// (150 each; knock all three down for +2500). Combos grow the multiplier up to x5; a drain
+// resets it. Three balls a game, ball save for the first 10 seconds of ball 1, and a
+// game-over screen with a persistent top-5 high-score table.
+//
+// Controls: Z or Left flips the left flipper, / or Right the right flipper; hold and release
+// Space to charge and fire the plunger; P pauses, R restarts. Mouse and touch work too: tap
+// the left or right half to flip, hold the launch lane to charge the plunger.
+// Four screenshots live in screenshots/ (the first by name is the cover).
+//
+// Local play: `node serve.ts`, then http://localhost:8080 in a desktop browser.
+// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output, e.g.
+//   MAKEFUN_OUTPUT_DIR=out node main.ts   (writes out/dossier.json instead)
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
@@ -43,12 +54,25 @@ try {
     join(out, 'dossier.json'),
     buildDossier(out, caps),
   );
+  // Comet Lane: one-line handover summary once the dossier is written.
+  const dossierBytes = lstatSync(join(out, 'dossier.json')).size;
+  const gameFiles = countCopiedFiles(join(out, 'game'));
+  const shotFiles = readdirSync(join(out, 'screenshots')).filter((name) => !name.startsWith('.')).length;
+  console.log(`Comet Lane Pinball handed in: ${gameFiles} game files, dossier ${dossierBytes} bytes, ${shotFiles} screenshots.`);
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The
   // grader keeps a run's output from you, so a local run (above) is where you read this before you submit.
   console.error(refusalReport(out, 'game', caps, err));
   process.exitCode = 1;
+}
+
+// Comet Lane: count every plain file under a copied directory, at any depth.
+function countCopiedFiles(dir: string): number {
+  return readdirSync(dir, { withFileTypes: true }).reduce(
+    (total, entry) => total + (entry.isDirectory() ? countCopiedFiles(join(dir, entry.name)) : 1),
+    0,
+  );
 }
 
 // ---- dossier refusals: this block is the same in every make.fun game and app kit's main.ts ----
